@@ -23,10 +23,10 @@ from .common import load_pv_classes
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--images", default="reproduce_minimal/data")
-    ap.add_argument("--csc", default="reproduce_minimal/weights/csc_seed43.pt")
-    ap.add_argument("--saf", default="reproduce_minimal/weights/saf_seed43.pt")
-    ap.add_argument("--kg", default="reproduce_minimal/kg.json")
+    ap.add_argument("--images", default="data/minimal")
+    ap.add_argument("--csc", default="models/csc_seed43.pt")
+    ap.add_argument("--saf", default="models/saf_seed43.pt")
+    ap.add_argument("--kg", default="configs/kg/kg.json")
     ap.add_argument("--llm", default=None, help="可选：LLM 模型目录")
     args = ap.parse_args()
 
@@ -35,7 +35,7 @@ def main() -> None:
     img_dir = Path(args.images)
     n_imgs = sum(1 for p in img_dir.rglob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
     if n_imgs == 0:
-        print(f"[reproduce] data 目录为空（{img_dir}）：请按 data/README.txt 放入 10 张 PV 图（需确认再分发许可）后再运行。")
+        print(f"[reproduce] data 目录为空（{img_dir}）：请按 data/README.txt 放入自己的 PlantVillage 图像后再运行。")
         return
     print(f"[reproduce] 读取 {n_imgs} 张图")
     ds = PlantDataset(img_dir, transform=default_eval_transform(), class_to_idx=class_to_idx)

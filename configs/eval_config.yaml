@@ -40,11 +40,3 @@ network:                               # B.4 两区制传输模型
   initial_window_bytes: 14600          # W0 ≈ 14.6KB
   mss_bytes: 1460
   p_loss_assumed: 0.01                 # Mathis 稳态上界假设丢包率（用于估算，实测校准）
-
-expert:                                # E19 专家评估
-  num_layers: 4
-  per_layer: 50
-  raters: 2
-  kappa_threshold: 0.6                 # 加权κ<0.6 引第三仲裁者
-  n_batches: 4                         # 随机4批次，批间强制休息
-  likert_scale: 5
