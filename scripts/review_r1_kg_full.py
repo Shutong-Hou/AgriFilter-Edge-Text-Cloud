@@ -99,14 +99,42 @@ def main() -> None:
     subsets = {s: sample_subset(eval_disease, n=args.n, seed=s) for s in args.seeds}
     need = sorted({p for v in subsets.values() for p in v})
     cache = OUT / f"evidence_cache_n{args.n}.npz"
-    if not cache.exists():
-        raise SystemExit(f"缺少证据缓存 {cache}，请先跑 review_r1_l3_nou.py --evidence-only")
-    z = np.load(cache, allow_pickle=True)
-    probs, topk, u_arr, targets = z["probs"], z["topk"], z["u"], z["targets"]
-    cache_paths = [str(x) for x in z["paths"]]
-    evidence = {p: i for i, p in enumerate(cache_paths)}
+    evidence = {}
+    if cache.exists():
+        z = np.load(cache, allow_pickle=True)
+        probs, topk, u_arr, targets = z["probs"], z["topk"], z["u"], z["targets"]
+        for i, p in enumerate(str(x) for x in z["paths"]):
+            top3 = [(classes[topk[i][k]], float(probs[i][topk[i][k]])) for k in range(3)]
+            evidence[p] = (top3, float(u_arr[i]), classes[targets[i]])
+    else:
+        # 无缓存时用部署检查点（seed43）现场计算同一批样本的 top-3 证据与 u
+        print(f"[KG-full] 未找到证据缓存 {cache}，改用 seed43 检查点现场计算 {len(need)} 张图的证据", flush=True)
+        from torch.utils.data import DataLoader
+        from src.data.datasets import PlantDataset, default_eval_transform
+        from src.inference.saf_csc_infer import load_saf_ckpt, load_csc_ckpt, saf_infer, csc_infer
+        from src.utils.io import project_path
+        saf_p = project_path("results", "train_saf", "saf_seed43.pt")
+        if not saf_p.exists():
+            saf_p = project_path("models", "saf_seed43.pt")
+        csc_p = project_path("results", "train_csc", "csc_seed43.pt")
+        if not csc_p.exists():
+            csc_p = project_path("models", "csc_seed43.pt")
+        root = DATA_ROOT / "plantvillage"
+        resolved = []
+        for p in need:
+            q = Path(p)
+            if not q.exists():
+                q = root / q.parent.name / q.name
+            resolved.append(q)
+        ds = PlantDataset(root, transform=default_eval_transform(), sample_paths=resolved, class_to_idx=class_to_idx)
+        loader = DataLoader(ds, batch_size=64, shuffle=False, num_workers=0)
+        sp = saf_infer(load_saf_ckpt(saf_p, n_classes=2), loader)
+        cp = csc_infer(load_csc_ckpt(csc_p, n_classes=len(classes)), loader, topk=3)
+        for i, p in enumerate(need):
+            top3 = [(classes[cp["topk_idx"][i][k].item()], cp["probs"][i][cp["topk_idx"][i][k]].item()) for k in range(3)]
+            evidence[p] = (top3, float(sp["u"][i].item()), classes[ds.targets[i]])
     miss = [p for p in need if p not in evidence]
-    assert not miss, f"证据缓存缺少 {len(miss)} 张（缓存为 seeds 42/43 并集，改 seeds 需重算）"
+    assert not miss, f"证据缺少 {len(miss)} 张（改 seeds/n 需重算）"
 
     client = get_llm_client(args.model).load()
     gen_seed = llm_inference_seeds()[0]
@@ -121,14 +149,12 @@ def main() -> None:
             seq = subsets[s_seed][: args.limit] if args.limit else subsets[s_seed]
             prompts, true_labels = [], []
             for raw in seq:
-                i = evidence[raw]
-                top3 = [(classes[topk[i][k]], float(probs[i][topk[i][k]])) for k in range(3)]
-                u = float(u_arr[i])
+                top3, u, true_label = evidence[raw]
                 if arm == "L2":
                     prompts.append(build_prompt("L2", classes, kg_descriptions=kg_desc))
                 else:
                     prompts.append(build_prompt("L4", classes, top3, u, kg_desc))
-                true_labels.append(classes[targets[i]])
+                true_labels.append(true_label)
 
             tok = float(np.mean([len(t.split()) for t in prompts]))
             print(f"[KG-full] {arm} seed{s_seed} n={len(prompts)} 平均input_tokens={tok:.1f}", flush=True)

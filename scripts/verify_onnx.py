@@ -20,6 +20,7 @@ def main() -> None:
     import onnxruntime as ort
 
     n_cls = len(load_pv_classes())
+    torch.manual_seed(0)  # 固定随机输入，保证每次运行的偏差数值可复现
     x = torch.rand(1, 3, 224, 224, dtype=torch.float32) * 255.0
 
     cases = {

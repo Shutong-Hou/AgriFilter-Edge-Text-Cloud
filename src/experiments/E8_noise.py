@@ -45,8 +45,9 @@ def main() -> None:
         root = Path(DATA_CFG["datasets"]["plantvillage"]["dir"])
         eval_disease = [p for p in part["eval"] if "healthy" not in p.lower()]
 
-        csc = load_csc_ckpt(project_path("results", "train_csc", "csc_seed42.pt"), n_classes=len(classes))
-        saf = load_saf_ckpt(project_path("results", "train_saf", "saf_seed42.pt"), n_classes=2)
+        # 与 E5/E6/E15 对齐：使用 seed43 检查点（seed42 已由 seeds.yaml 替换为 43/44/45）
+        csc = load_csc_ckpt(project_path("results", "train_csc", "csc_seed43.pt"), n_classes=len(classes))
+        saf = load_saf_ckpt(project_path("results", "train_saf", "saf_seed43.pt"), n_classes=2)
         loader = DataLoader(PlantDataset(root, transform=default_eval_transform(),
                                          sample_paths=[Path(p) for p in eval_disease], class_to_idx=class_to_idx),
                             batch_size=64, shuffle=False, num_workers=4)

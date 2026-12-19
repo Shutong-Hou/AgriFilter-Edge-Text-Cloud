@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -29,11 +30,59 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
 
-# 复用 L4 载荷构建与评估（不触发 run_e17 的 main）
-from run_e17 import (  # noqa: E402
-    build_l4_prompts, _load_candidates, extract_diag_primary,
-    FP16_DEFAULT, AWQ_DEFAULT, N, SEED, P_ARM,
-)
+FP16_DEFAULT = "models/Qwen2.5-7B-Instruct"
+AWQ_DEFAULT = "models/Qwen2.5-7B-Instruct-AWQ"
+N = 1000
+SEED = 42
+P_ARM = "L4"
+
+
+def _load_candidates(classes):
+    """候选类集合（38 类闭集）。"""
+    return list(classes)
+
+
+def extract_diag_primary(raw, parsed, candidates=None):
+    """主判定口径：优先取严格 JSON 解析出的 diagnosis；解析失败时退回正则抽取。"""
+    if isinstance(parsed, dict) and str(parsed.get("diagnosis", "")).strip():
+        return str(parsed["diagnosis"])
+    m = re.search(r'"diagnosis"\s*:\s*"([^"]*)"', str(raw))
+    return m.group(1) if m else ""
+
+
+def build_l4_prompts(subset, classes, c2i, root, kg_desc):
+    """对子集图像算 SAF/CSC 证据并构建 L4 载荷（与 E5 相同的 build_prompt 口径）。"""
+    from torch.utils.data import DataLoader
+    from src.data.datasets import PlantDataset, default_eval_transform
+    from src.inference.saf_csc_infer import load_saf_ckpt, load_csc_ckpt, saf_infer, csc_infer
+    from src.inference.pipeline import build_prompt
+    from src.utils.io import project_path
+
+    saf_p = project_path("results", "train_saf", "saf_seed43.pt")
+    if not saf_p.exists():
+        saf_p = project_path("models", "saf_seed43.pt")
+    csc_p = project_path("results", "train_csc", "csc_seed43.pt")
+    if not csc_p.exists():
+        csc_p = project_path("models", "csc_seed43.pt")
+
+    root = Path(root)
+    resolved = []
+    for p in subset:
+        q = Path(p)
+        if not q.exists():
+            q = root / q.parent.name / q.name
+        resolved.append(q)
+    ds = PlantDataset(root, transform=default_eval_transform(), sample_paths=resolved, class_to_idx=c2i)
+    loader = DataLoader(ds, batch_size=64, shuffle=False, num_workers=0)
+    saf = load_saf_ckpt(saf_p, n_classes=2)
+    csc = load_csc_ckpt(csc_p, n_classes=len(classes))
+    sp = saf_infer(saf, loader)
+    cp = csc_infer(csc, loader, topk=3)
+    prompts = []
+    for i in range(len(subset)):
+        top3 = [(classes[cp["topk_idx"][i][k].item()], cp["probs"][i][cp["topk_idx"][i][k]].item()) for k in range(3)]
+        prompts.append(build_prompt("L4", classes, top3, sp["u"][i].item(), kg_desc))
+    return prompts
 from src.evaluation.integrity import load_validator, validate_record, ladder_summary  # noqa: E402
 from src.utils.io import load_yaml, load_json, project_path, save_json, ensure_dir  # noqa: E402
 from src.utils.experiment_snapshot import ExperimentContext  # noqa: E402

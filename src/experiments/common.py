@@ -19,9 +19,16 @@ def load_partition() -> dict:
 
 
 def load_pv_classes() -> list[str]:
-    """PlantVillage 38 类（按 DatasetCard 生成产物读取）。"""
+    """PlantVillage 38 类（与 E0 的 sorted(目录名) 顺序一致）。
+
+    优先读取 E0 运行产物 results/E0/pv_classes.json；若尚未运行 E0，
+    回退到随仓库发布的 configs/pv_classes.json（同一份 sorted 类名表），
+    使导出/校验/最小复现脚本无需完整数据集即可运行。
+    """
     p = project_path("results", "E0", "pv_classes.json")
-    return load_json(p)
+    if p.exists():
+        return load_json(p)
+    return load_json(project_path("configs", "pv_classes.json"))
 
 
 def load_phash_cache() -> dict[str, int]:

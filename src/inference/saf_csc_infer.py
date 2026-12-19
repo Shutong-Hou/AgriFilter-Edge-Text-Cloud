@@ -9,16 +9,28 @@ from torch.utils.data import DataLoader
 from ..models.saf import SAF
 from ..models.csc import CSC
 from ..data.datasets import PlantDataset, default_eval_transform
+from ..utils.io import project_path
+
+
+def resolve_ckpt(ckpt: Path | str) -> Path:
+    """定位检查点：优先给定路径（如训练产出的 results/train_*/），
+    缺失时回退到仓库随附的部署检查点 models/<同名文件>。"""
+    p = Path(ckpt)
+    if p.exists():
+        return p
+    alt = project_path("models", p.name)
+    return alt if alt.exists() else p
 
 
 @torch.no_grad()
 def saf_infer(model: SAF, loader: DataLoader) -> dict:
     """返回 {probs, u, pred_class(病害/健康), pred_binary, paths, targets}。"""
-    model.cuda().eval()
+    device = next(model.parameters()).device
+    model.eval()
     probs, u, pred_bin = [], [], []
     paths, targets = [], []
     for x, y, p in loader:
-        x = x.cuda()
+        x = x.to(device)
         out = model(x)
         probs.append(out["probs"].cpu())
         u.append(out["u"].cpu())
@@ -37,10 +49,11 @@ def saf_infer(model: SAF, loader: DataLoader) -> dict:
 @torch.no_grad()
 def csc_infer(model: CSC, loader: DataLoader, topk: int = 5) -> dict:
     """返回 {probs, topk_idx, top1, paths, targets}。"""
-    model.cuda().eval()
+    device = next(model.parameters()).device
+    model.eval()
     probs_list, paths, targets = [], [], []
     for x, y, p in loader:
-        x = x.cuda()
+        x = x.to(device)
         out = model.predict_dict(x)
         probs_list.append(out["probs"].cpu())
         paths.extend(p)
@@ -57,14 +70,18 @@ def csc_infer(model: CSC, loader: DataLoader, topk: int = 5) -> dict:
 
 
 def load_saf_ckpt(ckpt: Path, **kwargs) -> SAF:
+    """加载 SAF 检查点。权重全部来自 ckpt，故默认不下载 ImageNet 预训练权重。"""
+    kwargs.setdefault("pretrained", False)
     m = SAF(**kwargs)
-    m.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    m.load_state_dict(torch.load(resolve_ckpt(ckpt), map_location="cpu"))
     return m
 
 
 def load_csc_ckpt(ckpt: Path, n_classes: int = 38, **kwargs) -> CSC:
+    """加载 CSC 检查点。权重全部来自 ckpt，故默认不下载 ImageNet 预训练权重。"""
+    kwargs.setdefault("pretrained", False)
     m = CSC(n_classes=n_classes, **kwargs)
-    m.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    m.load_state_dict(torch.load(resolve_ckpt(ckpt), map_location="cpu"))
     return m
 
 

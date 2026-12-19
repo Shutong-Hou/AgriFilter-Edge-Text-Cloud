@@ -1,6 +1,6 @@
 # AgriFilter 核心依赖（S2 环境锁定基线）
-# 注意：torch/torchvision 请按 CUDA 版本单独安装（见 setup_env.md）
-# vLLM 需单独安装（依赖 torch 版本匹配）
+# 注意：torch/torchvision 请按 CUDA 版本单独安装（PyTorch 官网 CUDA 版本指引）
+# vLLM 需单独安装（Linux/WSL2，依赖 torch 版本匹配）
 
 # 基础
 numpy>=1.24
@@ -29,6 +29,10 @@ accelerate>=0.29
 # 硬件监控（E16）
 pynvml>=11.5
 
+# ONNX 导出与一致性校验（scripts/export_onnx.py、scripts/verify_onnx.py）
+onnx>=1.14
+onnxruntime>=1.16
+
 # 可选：弱网实测（E10，Linux）
 # requests 已含；netem 为系统工具
 
@@ -37,4 +41,4 @@ pynvml>=11.5
 # Linux/WSL2：vLLM 内置 xgrammar/outlines（面向 E11 并发吞吐建议）
 outlines>=0.0.43
 
-# vLLM 官方不支持 Windows 原生安装；仅在 Linux/WSL2 下安装（见 setup_env.md）
+# vLLM 官方不支持 Windows 原生安装；仅在 Linux/WSL2 下安装

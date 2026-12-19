@@ -19,5 +19,5 @@ AgriFilter 端侧推理基准 —— 使用说明
   3. 结束后点“复制结果文本”，把文本框里的内容发回给我们就行（或截屏）。
 
 【口径】
-  - 运行时：ONNX Runtime Web（WASM / SIMD，单线程），与 PyTorch 逐元素最大偏差 max|Δ| <= 1.2e-7。
+  - 运行时：ONNX Runtime Web（WASM / SIMD，单线程），与 PyTorch 逐元素最大偏差 max|Δ| < 1e-6。
   - 每个模型：预热 10 次 + 计时 200 次，报告 mean / P50 / P95 / min。

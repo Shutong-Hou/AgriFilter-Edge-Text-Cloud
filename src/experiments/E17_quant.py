@@ -15,6 +15,7 @@ from torch.utils.data import DataLoader
 
 from ..utils.experiment_snapshot import ExperimentContext
 from ..utils.io import load_yaml, project_path, save_json
+from ..data.datasets import PlantDataset, default_eval_transform
 from ..inference.saf_csc_infer import load_csc_ckpt, load_saf_ckpt, csc_infer, saf_infer
 from ..inference.pipeline import build_prompt
 from ..inference.llm_client import get_llm_client
@@ -39,8 +40,9 @@ def main() -> None:
         eval_disease = [p for p in part["eval"] if "healthy" not in p.lower()]
         subset = sample_subset(eval_disease, n=1000, seed=42)
 
-        csc = load_csc_ckpt(project_path("results", "train_csc", "csc_seed42.pt"), n_classes=len(classes))
-        saf = load_saf_ckpt(project_path("results", "train_saf", "saf_seed42.pt"), n_classes=2)
+        # 与 E5/E6/E15 对齐：使用 seed43 检查点（seed42 已由 seeds.yaml 替换为 43/44/45）
+        csc = load_csc_ckpt(project_path("results", "train_csc", "csc_seed43.pt"), n_classes=len(classes))
+        saf = load_saf_ckpt(project_path("results", "train_saf", "saf_seed43.pt"), n_classes=2)
         loader = DataLoader(PlantDataset(root, transform=default_eval_transform(),
                                          sample_paths=[Path(p) for p in eval_disease], class_to_idx=class_to_idx),
                             batch_size=64, shuffle=False, num_workers=4)

@@ -19,7 +19,7 @@ from ..utils.io import load_yaml, project_path, save_json
 from ..utils.seeds import get_seeds
 from ..data.datasets import PlantDataset, default_eval_transform
 from ..data.kmeans_fewshot import select_medoids, loo_sensitivity, random_seed_contrast
-from ..models.csc import CSC
+from ..inference.saf_csc_infer import load_csc_ckpt
 from ..evaluation.integrity import load_validator
 from ..inference.llm_client import get_llm_client
 from ..inference.pipeline import build_prompt
@@ -44,8 +44,8 @@ def main() -> None:
         subset = sample_subset(eval_disease, n=1000, seed=42)
 
         # few-shot 示例：用 CSC 特征做 K-Means medoid（特征近似用 CSC head 输出 probs）
-        csc = CSC(n_classes=len(classes))
-        csc.load_state_dict(torch.load(project_path("results", "train_csc", "csc_seed42.pt"), map_location="cpu"))
+        # 与 E5/E6/E15 对齐：使用 seed43 检查点（seed42 已由 seeds.yaml 替换为 43/44/45）
+        csc = load_csc_ckpt(project_path("results", "train_csc", "csc_seed43.pt"), n_classes=len(classes))
         csc.cuda().eval()
         csc_loader = DataLoader(PlantDataset(root, transform=default_eval_transform(),
                                              sample_paths=[Path(p) for p in subset], class_to_idx=class_to_idx),

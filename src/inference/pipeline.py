@@ -2,7 +2,8 @@
 
 - 载荷：L0 仅标签 / L2 KG 硬描述 / L2e 无关上下文控制 / L3 软描述(Top-3+u) / L4 完全体。
 - L3 载荷 = {"top3":[[类,概率]×3], "u": SAF-EDL}；L4 追加各类 KG 描述。
-- 路由（B.6）：u>τ* → 拒识；u≤τ* → 映射流水线。
+- 路由（部署口径）：SAF 以病害概率 p=probs[:,1] 门控——p>τ* 放行上传，p≤τ* 判健康拦截；
+  EDL 的 u 仅作为 L3/L4 载荷元数据，不参与门控。
 """
 from __future__ import annotations
 
@@ -35,9 +36,6 @@ def build_prompt(
     examples: str = "",
 ) -> str:
     cls_str = ", ".join(classes)
-    top3_str = ""
-    if top3:
-        top3_str = "; ".join(f"{c}({p:.3f})" for c, p in top3)
     if arm == "L0":
         return PROMPTS["L0"].format(system=SYSTEM, classes=cls_str)
     if arm == "L2":
@@ -78,9 +76,9 @@ def build_prompt(
     raise ValueError(f"未知臂: {arm}")
 
 
-def route(u: float, tau_star: float) -> str:
-    """u>τ* → 'reject'；否则 'pass'。"""
-    return "reject" if u > tau_star else "pass"
+def route(p_disease: float, tau_star: float) -> str:
+    """部署口径门控：病害概率 p>τ* → 'pass'（放行上传）；p≤τ* → 'withhold'（判健康，本地拦截）。"""
+    return "pass" if p_disease > tau_star else "withhold"
 
 
 def build_pipeline_sample(

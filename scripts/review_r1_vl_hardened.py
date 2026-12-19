@@ -139,8 +139,9 @@ def main() -> None:
     from PIL import Image
     from transformers import AutoModelForVision2Seq, AutoProcessor
 
-    part = json.loads((ROOT / "results" / "E0" / "partition.json").read_text(encoding="utf-8"))
-    classes = json.loads((ROOT / "results" / "E0" / "pv_classes.json").read_text(encoding="utf-8"))
+    from src.experiments.common import load_partition, load_pv_classes
+    part = load_partition()
+    classes = load_pv_classes()
     dis = [p for p in part["eval"] if "healthy" not in p.lower()]
     subset = random.Random(args.seed).sample(dis, 1000)
     if args.limit:

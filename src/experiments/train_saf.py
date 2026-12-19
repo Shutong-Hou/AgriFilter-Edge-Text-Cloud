@@ -1,7 +1,7 @@
-"""训练 SAF（MobileNetV3-Small + EDL 头，K=2）。3 种子 (42/43/44)。
+"""训练 SAF（MobileNetV3-Small + EDL 头，K=2）。3 种子（读取 configs/seeds.yaml: 43/44/45）。
 
 用法: python -m src.experiments.train_saf
-产出: results/train_saf/saf_seed{42,43,44}.pt + train_log
+产出: results/train_saf/saf_seed{seed}.pt + train_log
 """
 from __future__ import annotations
 

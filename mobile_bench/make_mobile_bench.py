@@ -1,12 +1,17 @@
 """把导出的 ONNX 模型内联进单文件 HTML，生成手机端一键基准页。
 
 用法:
-  python make_mobile_bench.py
+  python mobile_bench/make_mobile_bench.py
 
 依赖:
-  export/saf.onnx, export/csc.onnx
+  models/saf.onnx, models/csc.onnx（由 scripts/export_onnx.py 导出）
+  ort_dist/{ort.min.js, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm}
+    —— onnxruntime-web 的运行时文件（npm 包 onnxruntime-web 的 dist/ 目录，
+       如 `npm pack onnxruntime-web` 解包后取 dist/ 下这三个文件，或从官方 CDN
+       https://cdn.jsdelivr.net/npm/onnxruntime-web@<ver>/dist/ 下载）
 产出:
   mobile_bench/AgriFilter_mobile_bench.html  (自包含，可直接在手机 Chrome 打开)
+  注：仓库已直接附带预构建好的该 HTML，复核测量无需重新构建。
 """
 import base64
 import json
@@ -29,7 +34,15 @@ def main():
     csc = EXP / "csc.onnx"
     for p in (saf, csc):
         if not p.exists():
-            raise SystemExit(f"缺少模型文件: {p}")
+            raise SystemExit(f"缺少模型文件: {p}（请先运行 scripts/export_onnx.py 导出）")
+    ort_files = [ORT / "ort.min.js", ORT / "ort-wasm-simd-threaded.mjs", ORT / "ort-wasm-simd-threaded.wasm"]
+    missing_ort = [str(p) for p in ort_files if not p.exists()]
+    if missing_ort:
+        raise SystemExit(
+            "缺少 ONNX Runtime Web 运行时文件（ort_dist/）：\n  " + "\n  ".join(missing_ort) +
+            "\n请从 npm 包 onnxruntime-web 的 dist/ 目录复制这三个文件到 ort_dist/。"
+            "\n仓库已附带预构建的 mobile_bench/AgriFilter_mobile_bench.html，复核测量无需重建。"
+        )
 
     ort_js = (ORT / "ort.min.js").read_text(encoding="utf-8")
     # 防止 JS 里出现 </script> 提前闭合
@@ -78,7 +91,7 @@ def main():
   3. 结束后点“复制结果文本”，把文本框里的内容发回给我们就行（或截屏）。
 
 【口径】
-  - 运行时：ONNX Runtime Web（WASM / SIMD，单线程），与 PyTorch 逐元素最大偏差 max|Δ| <= 1.2e-7。
+  - 运行时：ONNX Runtime Web（WASM / SIMD，单线程），与 PyTorch 逐元素最大偏差 max|Δ| < 1e-6。
   - 每个模型：预热 10 次 + 计时 200 次，报告 mean / P50 / P95 / min。
 """
     (OUT_DIR / "使用说明.txt").write_text(readme, encoding="utf-8")

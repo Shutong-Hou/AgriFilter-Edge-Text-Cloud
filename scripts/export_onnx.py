@@ -19,7 +19,7 @@ import torch.nn as nn  # noqa: E402
 from src.inference.saf_csc_infer import load_csc_ckpt, load_saf_ckpt  # noqa: E402
 from src.experiments.common import load_pv_classes  # noqa: E402
 
-OUT = ROOT / "export"
+OUT = ROOT / "models"
 MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
 STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
 

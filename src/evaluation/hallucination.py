@@ -73,7 +73,7 @@ def corrected_hallucination_rate(
 
 def load_whitelist(path: Path | None = None) -> set[str]:
     """预注册白名单/别名词典（可放 configs/kg/ 下）。"""
-    from ..utils.io import load_yaml
+    from ..utils.io import load_yaml, project_path
 
     if path is None:
         path = Path(project_path("configs", "kg", "whitelist.yaml"))

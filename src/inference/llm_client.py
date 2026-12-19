@@ -188,7 +188,9 @@ class TransformersLLMClient:
                 kwargs["temperature"] = float(temperature)
             try:
                 r = self._guided_generator(p, **kwargs)
-            except Exception:
+            except Exception as e:  # noqa: BLE001
+                # 保留原有 "{}" 回退（与归档结果一致），但输出告警避免静默吞异常
+                print(f"[warn] guided generation failed -> '{{}}': {type(e).__name__}: {e}", flush=True)
                 r = None
             if isinstance(r, (dict, list)):
                 text = json.dumps(r, ensure_ascii=False)

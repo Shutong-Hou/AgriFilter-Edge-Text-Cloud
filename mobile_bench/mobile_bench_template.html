@@ -51,6 +51,14 @@
 
 <button id="go">开始测试</button>
 
+<div class="card" style="margin-top:10px">
+  <div class="row"><span>长时能耗测试（分钟）</span>
+    <span><input id="durMin" type="number" value="15" min="1" max="60"
+      style="width:74px;background:#0d1117;color:#e6edf3;border:1px solid var(--line);
+             border-radius:6px;padding:4px 6px;text-align:right;font:inherit"></span></div>
+  <button id="goBat" class="sec">单独跑能耗测试（不重新计时）</button>
+</div>
+
 <div class="card hide" id="resCard">
   <table>
     <thead><tr><th>模型 / 后端</th><th>均值</th><th>P50</th><th>P95</th><th>Min</th></tr></thead>
@@ -105,6 +113,58 @@ function stats(a){
   const q = p => s[Math.min(s.length-1, Math.floor(p*(s.length-1)))];
   return {mean: a.reduce((x,y)=>x+y,0)/a.length, p50:q(.5), p95:q(.95), min:s[0]};
 }
+
+/* 长时能耗测试：连续 SAF+CSC，读起止电量。60 秒太短，1% 的统计粒度看不出来。 */
+async function runSustained(){
+  const btn = $('goBat');
+  btn.disabled = true; btn.textContent = '能耗测试中…';
+  $('batCard').classList.remove('hide');
+  try{
+    if(!navigator.getBattery){
+      $('bat').textContent = '本浏览器不支持 Battery Status API，无法测能耗';
+      return;
+    }
+    initOrt();
+    const saf = await ort.InferenceSession.create(b64ToU8($('safB64').textContent), {executionProviders:['wasm']});
+    const csc = await ort.InferenceSession.create(b64ToU8($('cscB64').textContent), {executionProviders:['wasm']});
+    const fs = {}, fc = {};
+    fs[saf.inputNames[0]] = new ort.Tensor('float32', makeInput(), [1,3,224,224]);
+    fc[csc.inputNames[0]] = new ort.Tensor('float32', makeInput(), [1,3,224,224]);
+    const b = await navigator.getBattery();
+    if (b.charging) log('⚠ 设备正在充电，请拔掉充电器后重跑，否则结果无效');
+    const min = Math.max(1, Math.min(60, parseFloat($('durMin').value || '15')));
+    const durMs = min * 60000;
+    const l0 = b.level, t0 = performance.now();
+    let k = 0;
+    while (performance.now() - t0 < durMs){
+      await saf.run(fs);
+      await csc.run(fc);
+      k++;
+      if (k % 400 === 0){
+        const el = (performance.now() - t0) / 1000;
+        $('bat').textContent = `${el.toFixed(0)} / ${(durMs/1000).toFixed(0)} s · 已完成 ${k} 次 · 电量 ${(b.level*100).toFixed(0)}%`;
+      }
+    }
+    const dur = (performance.now() - t0) / 1000;
+    const l1 = b.level, drop = (l0 - l1) * 100;
+    $('bat').textContent = `${dur.toFixed(0)} s 完成 ${k} 次(SAF+CSC)，${(k/dur).toFixed(1)} 次/s，电量 ${(l0*100).toFixed(0)}% → ${(l1*100).toFixed(0)}%（下降 ${drop.toFixed(0)} 个百分点）`;
+    $('out').textContent = [
+      '=== AgriFilter 长时能耗测试 ===',
+      '时间: ' + new Date().toISOString(),
+      'UA: ' + navigator.userAgent,
+      `时长 ${dur.toFixed(0)} s，完成 ${k} 次 SAF+CSC，${(k/dur).toFixed(1)} 次/s`,
+      `起止电量 ${(l0*100).toFixed(0)}% → ${(l1*100).toFixed(0)}%，下降 ${drop.toFixed(0)} 个百分点`,
+      `每次(SAF+CSC) ${(1000*dur/k).toFixed(1)} ms`
+    ].join('\n');
+    $('outCard').classList.remove('hide');
+    $('copy').classList.remove('hide');
+  }catch(e){
+    $('bat').textContent = '失败: ' + (e && e.message ? e.message : e);
+  }finally{
+    btn.disabled = false; btn.textContent = '单独跑能耗测试（不重新计时）';
+  }
+}
+$('goBat').onclick = runSustained;
 
 function initOrt(){
   if (typeof ort === 'undefined') throw new Error('onnxruntime-web 未加载');

@@ -1,7 +1,7 @@
-"""训练 CSC（MobileNetV3-Small + Linear→38）。3 种子。标签平滑 0.1。
+"""训练 CSC（MobileNetV3-Small + Linear→38）。3 种子（读取 configs/seeds.yaml: 43/44/45）。标签平滑 0.1。
 
 用法: python -m src.experiments.train_csc
-产出: results/train_csc/csc_seed{42,43,44}.pt
+产出: results/train_csc/csc_seed{seed}.pt
 """
 from __future__ import annotations
 

@@ -103,7 +103,7 @@ def main() -> None:
                 save_json({**res, "arm": arm, "sampling_seed": s_seed},
                           results_dir("E5") / f"E5_{arm}_seed{s_seed}.json")
                 # 供 E18/E19：逐样本判定写入 prediction_pool（消除幸存者偏差）
-                _dump_pool(items, true_labels, us, arm, s_seed)
+                _dump_pool(items, true_labels, us, arm, s_seed, csc_top1_correct)
                 print(f"[E5] seed={s_seed} arm={arm} 诊断准确率={res['semantic']['diag_acc']:.4f} "
                       f"L1={res['structure_ladder']['l1_valid']:.4f} ECE={res['calibration']['ece']}")
         print(f"[E5] 完成，结果存 results/E5/")
@@ -117,7 +117,7 @@ def _build_prompt(arm, classes, top3, u, kg_desc, p):
     return build_prompt(arm, classes, top3, u, kg_desc)
 
 
-def _dump_pool(items, true_labels, us, arm, s_seed):
+def _dump_pool(items, true_labels, us, arm, s_seed, csc_top1_correct=None):
     """逐样本判定写入 prediction_pool（供 E18/E19）。标注字段。"""
     from ..evaluation.integrity import validate_record
     from .llm_common import dump_prediction_pool, _match_diag
@@ -128,11 +128,13 @@ def _dump_pool(items, true_labels, us, arm, s_seed):
         rec = validate_record(it.raw)
         parsed = rec["parsed"] if isinstance(rec["parsed"], dict) else {}
         llm_correct = _match_diag(parsed.get("diagnosis", ""), true_labels[i])
+        # CSC top-1 是否正确（旧版硬编码 True，导致池内无法计算 F3/F4；此处按实际判定写入）
+        csc_ok = bool(csc_top1_correct[i]) if csc_top1_correct is not None else None
         records.append({
             "id": f"{arm}_seed{s_seed}_{i}",
             "arm": arm, "sampling_seed": s_seed,
             "entered_llm": True,
-            "csc_correct": True,
+            "csc_correct": csc_ok,
             "llm_correct": llm_correct,
             "llm_parse_failed": not rec["l1_valid"],
             "field_degraded": rec["l1_valid"] and not rec["l2_non_degraded"],

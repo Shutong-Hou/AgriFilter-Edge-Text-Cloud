@@ -94,5 +94,6 @@ def risk_coverage_aurc(confidences: np.ndarray, correct: np.ndarray) -> dict:
     cum = np.cumsum(corr_s)
     coverage = np.arange(1, n + 1) / n
     risk = 1.0 - cum / np.arange(1, n + 1)
-    aurc = float(np.trapz(risk, coverage))
+    trapezoid = getattr(np, "trapezoid", None) or np.trapz  # numpy 2.x 改名
+    aurc = float(trapezoid(risk, coverage))
     return {"aurc": aurc, "coverage": coverage.tolist(), "risk": risk.tolist()}
