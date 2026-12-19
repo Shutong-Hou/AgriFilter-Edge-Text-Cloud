@@ -5,7 +5,7 @@
   增量行 R0 全图+MLLM → R1 +SAF → R2 +硬压缩(L2) → R3 +软压缩(L3) → R4 完全体(L4)。
   图像模型权重统一 seed43（saf_seed43/csc_seed43），抽样种子 42/43/44（配对铁律）。
   SAF 拦/放信号＝病害概率 p(probs[:,1])：p≤τ* → 判健康(本地不发云, 病害记为F2误拦)；
-  p>τ* → 判病害放行上传云端。(注：E1 过滤层用的是病害概率，非 EDL u；u 属 E12 拒识路由)
+  p>τ* → 判病害放行上传云端。(EDL 的 u 仅作为 L3/L4 载荷元数据，不作门控)
   R2–R4 放行样本的诊断对/错复用 E5 逐样本预测池 prediction_pool/E5.jsonl（零新增 LLM）。
 
   R0/R1(Qwen2-VL，云上新增) 与 netem T3 实测、B.3 成本假设值 → 标"待云上/待核定"，本文件留接口。
@@ -100,7 +100,7 @@ def run_cell(client_paths, classes, class_to_idx, root, kg_desc, pool, tau,
                 cloud += 1                        # p>τ* → 判病害 → 放行上传云端
                 r = pool.get((arm, seed, i))
                 # 字节：放行样本实际发送的文本载荷
-                pt = _load_bytes(arm, p, classes, top3_by, kg_desc)
+                pt = _load_bytes(arm, p, classes, top3_by, u_by, kg_desc)
                 tot_b += pt
                 if r is None:                        # 池缺（seed42 污染边界兜底）
                     n_diag += 1
@@ -135,13 +135,12 @@ def _loader(root, paths, class_to_idx):
                       batch_size=64, shuffle=False, num_workers=0)
 
 
-def _load_bytes(arm, p, classes, top3_by, kg_desc):
+def _load_bytes(arm, p, classes, top3_by, u_by, kg_desc):
     if arm == R2_ARM:
         return len(build_prompt(R2_ARM, classes, None, None, kg_desc).encode("utf-8"))
     topk, probs = top3_by[p]
     top3 = [(classes[k], probs[k]) for k in topk[:3]]
-    ck = {R3_ARM: (None, None), R4_ARM: (kg_desc,)}[arm]
-    return len(build_prompt(arm, classes, top3, None, *ck).encode("utf-8"))
+    return len(build_prompt(arm, classes, top3, u_by[p], kg_desc).encode("utf-8"))
 
 
 def aggregate(parts, n_total):

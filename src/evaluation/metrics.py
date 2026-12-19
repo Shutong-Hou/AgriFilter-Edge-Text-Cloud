@@ -12,7 +12,8 @@ from .statistics import wilson_ci, cp_zero_bound
 
 
 def binary_metrics(y_true: np.ndarray, y_pred: np.ndarray, pos_label: int = 1) -> dict:
-    """二分类（SAF 过滤）。过滤率=预测为正(需过滤/病害)比例；漏检率=真正例被漏检。"""
+    """二分类（SAF 过滤）。filter_rate=预测为正(病害/放行上传)比例（论文称 pass-through 放行率）；
+    miss_rate=实际病害但被判为健康（漏检）的比例。"""
     yt = np.asarray(y_true)
     yp = np.asarray(y_pred)
     n = len(yt)

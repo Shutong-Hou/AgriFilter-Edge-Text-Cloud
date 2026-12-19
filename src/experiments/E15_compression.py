@@ -75,7 +75,7 @@ def main() -> None:
             "img_bytes_dist": img_bytes,
             "text_bytes_dist": text_bytes,
             "compression_ratio_dist": compression,
-            "generative_baseline": "见 E15_generative（Qwen2-VL caption → 文本 LLM）",
+            "generative_baseline": "Qwen2-VL caption → 文本 LLM（生成式基线，结果见补充材料）",
         }
         save_json(result, results_dir("E15") / "E15_compression.json")
         print(f"[E15] 原图中位 {np.median(img_bytes):.0f} B，文本中位 {np.median(text_bytes):.0f} B，"

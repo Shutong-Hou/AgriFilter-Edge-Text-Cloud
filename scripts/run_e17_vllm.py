@@ -7,8 +7,8 @@ d_pp 混入引擎差异。改走 **同一 vLLM 引擎**：xgrammar guided JSON�
 FP16 与 AWQ 同引擎、同 L4 载荷、同 seed42 子集 → 干净可复现的 d_pp；吞吐也可信，
 且 vLLM 即 E11 所用引擎，一趟打通。
 
-口径：与 run_e17.py 完全一致（build_l4_prompts / _match_diag / extract_diag_primary），
-仅把生成后端从 transformers+outlines 换成 vLLM(CloudLLMClient guided)。子集/载荷/评估零改动。
+口径：与 E5 主实验一致（L4 载荷、_match_diag / extract_diag_primary 评估），
+仅把生成后端从 transformers+outlines 换成 vLLM（structured-output guided）。子集/载荷/评估零改动。
 
 依赖（云端）：pip install vllm transformers torch qwen-vl-utils pillow "numpy<2"
 用法：

@@ -63,7 +63,7 @@ PlantVillage, PlantDoc and iCassava 2019 are public datasets and are **not** red
 
 ## Pre-registration
 
-`prereg/S3_preregistration.md` is the plan frozen before the first language-model run. The commit that first added this file to this repository is the timestamped record of that plan.
+`prereg/S3_preregistration.md` is the plan frozen before the first language-model run. The commit that first added this file to this repository is the timestamped record of that plan. Note: the pre-registration records the originally planned uncertainty-based routing for the cross-domain analysis; in the deployed pipeline and in all reported results the filter gates on the disease probability `p` at the frozen threshold, and `u` is carried only as payload metadata.
 
 ## License
 
